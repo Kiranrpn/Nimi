@@ -311,6 +311,11 @@ partial class Island {
             var root=(FrameworkElement)Content;
             CheckVolume(); var report="Testing Nimi\nAudio endpoint connected: "+(volume!=null)+"\n";
             CheckReleasePolicy();report+="Stable GitHub release policy and retry scheduling passed\n";
+            if(data.Capture||clipboardListening)throw new Exception("Clipboard should start disabled");
+            int generationBefore=captureGeneration;
+            SyncClipboardListener();
+            if(captureGeneration==generationBefore||clipboardListening)throw new Exception("Clipboard cancellation");
+            report+="Clipboard history defaults and cancellation passed\n";
             var frame=new DispatcherFrame();
             Dispatcher.BeginInvoke(new Action(async delegate{
                 try{manager=await Result(Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager.RequestAsync());report+="Media API connected\n";}

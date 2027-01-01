@@ -79,6 +79,20 @@ partial class Island : Window {
     IntPtr hwnd;
     [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mods,uint key);
     [DllImport("user32.dll")] static extern bool AddClipboardFormatListener(IntPtr h);
+    [DllImport("user32.dll")] static extern bool RemoveClipboardFormatListener(IntPtr h);
+    bool clipboardListening;
+    int captureGeneration;
+    bool CaptureEnabled {get{return !testMode&&data.Capture&&!privacy;}}
+    void SyncClipboardListener(){
+        if(!CaptureEnabled)captureGeneration++;
+        if(hwnd==IntPtr.Zero||clipboardListening==CaptureEnabled)return;
+        clipboardListening=CaptureEnabled?AddClipboardFormatListener(hwnd):!RemoveClipboardFormatListener(hwnd);
+        if(clipboardListening!=CaptureEnabled){
+            string message="Clipboard listener unavailable. Restart Nimi to retry.";
+            if(prefMessage!=null)prefMessage.Text=message;
+            status.Text=message;
+        }
+    }
     [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
@@ -156,7 +170,7 @@ partial class Island : Window {
         Position();PreparePreviews();tab=DefaultTab();Render();canResume=true;WarmMotion();
         hwnd=new WindowInteropHelper(this).Handle; HwndSource.FromHwnd(hwnd).AddHook(Hook);HwndSource.FromHwnd(hwnd).CompositionTarget.RenderMode=RenderMode.SoftwareOnly;
         BindKeys();
-        AddClipboardFormatListener(hwnd);
+        SyncClipboardListener();
         tray=new Forms.NotifyIcon{Text="Nimi 0.9.6",Icon=System.Drawing.Icon.ExtractAssociatedIcon(Process.GetCurrentProcess().MainModule.FileName),Visible=true};
         tray.MouseClick+=(s,e)=>{if(e.Button==Forms.MouseButtons.Left)Open(DefaultTab(),true);};
         var menu=new Forms.ContextMenuStrip();
@@ -172,7 +186,8 @@ partial class Island : Window {
     }
     IntPtr Hook(IntPtr h,int msg,IntPtr w,IntPtr l,ref bool handled){
         if(msg==0x219){refreshAt=0;metadataDirty=true;}
-        if(msg==0x20E&&shell.IsMouseOver)Swipe((short)(w.ToInt64()>>16));if(msg==0x7E||msg==0x2E0)Dispatcher.BeginInvoke(new Action(Position)); if(!testMode&&msg==0x31D && data.Capture&&!privacy)Capture();
+        if(msg==0x20E&&shell.IsMouseOver)Swipe((short)(w.ToInt64()>>16));if(msg==0x7E||msg==0x2E0)Dispatcher.BeginInvoke(new Action(Position));
+        if(msg==0x31D&&clipboardListening&&CaptureEnabled)Capture();
         if(!testMode&&msg==0x312){
             handled=true;
             switch(w.ToInt32()){
@@ -187,6 +202,7 @@ partial class Island : Window {
     void TogglePrivacy(){
         autoPrivate=false;copyRequest++;HidePreview();
         departingPanel.Children.Clear();if(board!=null)board.Close();clipQuery="";offsets[4]=0;privacy=!privacy;verified=false;retryPaths=null;BeginWatching();if(privacy&&noteWindow!=null)noteWindow.Close();
+        SyncClipboardListener();
         SetWindowDisplayAffinity(hwnd,privacy?0x11u:0u);
         if(privacy&&tab!=2)tab=6;Render(); UpdateSummary();
     }

@@ -73,7 +73,7 @@ partial class Island {
         return new Viewbox{Width=root.Width*factor,Height=root.Height*factor,Child=root};
     }
     void ChangePref(Action change){
-        if(prefMessage!=null)prefMessage.Text="";change();Changed();UpdatePet();Position();UpdateSummary();Draw();reusableMusic=false;if(expanded)Render();
+        if(prefMessage!=null)prefMessage.Text="";change();SyncClipboardListener();Changed();UpdatePet();Position();UpdateSummary();Draw();reusableMusic=false;if(expanded)Render();
         if(contentPane!=null){var message=prefMessage.Text;ShowCategory(category,false);if(message!="")prefMessage.Text=message;}
     }
     void IslandTool(int tabIndex,Action action){

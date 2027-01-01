@@ -137,14 +137,16 @@ partial class Island {
     }
     uint own;
     async void Capture(){
+        int generation=captureGeneration;
         uint seq=GetClipboardSequenceNumber();if(seq==own)return;
         var foreground=data.Sources?GetForegroundWindow():IntPtr.Zero;
         for(int i=0;i<4;i++){
             await Task.Delay(50);
-            if(privacy||!data.Capture||seq!=GetClipboardSequenceNumber()||seq==own)return;
+            if(generation!=captureGeneration||!CaptureEnabled||seq!=GetClipboardSequenceNumber()||seq==own)return;
             try{
                 string owner=CopyOwner();if(Excluded(owner))return;
                 var c=await ReadClip();
+                if(generation!=captureGeneration||!CaptureEnabled||seq!=GetClipboardSequenceNumber())return;
                 if(c!=null&&(ContainsFeedAddress(c.Text)||ValidFeed(c.Text)))return;
                 if(c!=null&&data.Sources){
                     c.App=owner;

@@ -18,6 +18,18 @@ jobs:
           persist-credentials: false
       - name: Test stable release policy offline
         run: .\test-updates.ps1
+      - name: Verify bundled QR library against NuGet
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $package = Join-Path $env:RUNNER_TEMP 'zxing.net.0.16.11.nupkg'
+          Invoke-WebRequest -UseBasicParsing -TimeoutSec 45 -OutFile $package -Uri 'https://api.nuget.org/v3-flatcontainer/zxing.net/0.16.11/zxing.net.0.16.11.nupkg'
+          $zip = [IO.Compression.ZipFile]::OpenRead($package)
+          try {
+            $stream = $zip.GetEntry('lib/net48/zxing.dll').Open()
+            try { $expected = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash }
+            finally { $stream.Dispose() }
+          } finally { $zip.Dispose() }
+          if ((Get-FileHash dependencies\zxing.dll).Hash -ne $expected) { throw 'Bundled DLL differs from NuGet' }
       - name: Build and verify dependency and output
         run: .\build.ps1
       - name: Run application self-tests
