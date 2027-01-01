@@ -13,7 +13,7 @@ Built with ❤️ by Kiran
 ## Nimi in action
 
 <p align="center">
-  <img src="docs/screenshots/nimi-in-action.gif" width="640" alt="Hovering over Nimi expands the island to Today. The pointer switches to Focus and Shelf, then moves away and the island collapses.">
+  <img src="docs/screenshots/nimi-in-action.gif" width="640" alt="Nimi shows album art and a moving audio visualizer. Hovering reveals playback controls, then the pointer switches to Today, Focus and Shelf before the island collapses.">
 </p>
 
 | Pause a focus session or add five minutes | Drop a file to keep it or send it |
