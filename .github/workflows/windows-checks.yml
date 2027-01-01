@@ -1,7 +1,7 @@
 name: Windows checks
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/0.9.6']
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,10 +31,52 @@ jobs:
           } finally { $zip.Dispose() }
           if ((Get-FileHash dependencies\zxing.dll).Hash -ne $expected) { throw 'Bundled DLL differs from NuGet' }
       - name: Build and verify dependency and output
-        run: .\build.ps1
-      - name: Run application self-tests
+        run: .\build.ps1 -OutputDir bin\v82
+      - name: Build the per-user MSI with WiX 3.14.1
         run: |
-          $p = Start-Process -FilePath .\bin\Nimi.exe -ArgumentList '--test' -PassThru -Wait
-          if (Test-Path .\bin\test.txt) { Get-Content .\bin\test.txt }
-          if ($p.ExitCode -ne 0 -or !(Test-Path .\bin\test.txt)) { throw "Self-tests failed with exit code $($p.ExitCode)" }
-          if (!(Select-String -Path .\bin\test.txt -SimpleMatch 'Timer and privacy passed' -Quiet)) { throw 'Incomplete test report' }
+          $zip = Join-Path $env:RUNNER_TEMP 'wix314-binaries.zip'
+          Invoke-WebRequest -UseBasicParsing -TimeoutSec 100 -Uri 'https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip' -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne '6AC824E1642D6F7277D0ED7EA09411A508F6116BA6FAE0AA5F2C7DAA2FF43D31') { throw 'WiX package mismatch' }
+          Expand-Archive -LiteralPath $zip -DestinationPath bin\tools\wix
+          .\package.ps1
+      - name: Install, test the installed app and uninstall
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          try { .\ci\test-installer.ps1 -Version 0.9.6 }
+          catch {
+            Write-Host "::error::$($_.Exception.Message)"
+            throw
+          }
+      - name: Stage verified installer
+        if: github.ref == 'refs/heads/release/0.9.6' && github.event_name == 'push'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tested-msi
+          path: bin/Nimi-0.9.6.msi
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    if: github.ref == 'refs/heads/release/0.9.6' && github.event_name == 'push' && github.repository == 'Kiranrpn/Nimi'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: tested-msi
+          path: dist
+      - name: Publish only the tested MSI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          file=dist/Nimi-0.9.6.msi
+          digest=$(sha256sum "$file" | cut -d ' ' -f1)
+          cp ci/release-0.9.6.md "$RUNNER_TEMP/notes.md"
+          printf '\n\n**MSI SHA-256** `%s`\n' "$digest" >> "$RUNNER_TEMP/notes.md"
+          gh release create v0.9.6 "$file" --target "$GITHUB_SHA" --title 'Nimi 0.9.6 for Windows' --notes-file "$RUNNER_TEMP/notes.md" --latest
