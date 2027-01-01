@@ -1,0 +1,5 @@
+.reference/
+bin/
+obj/
+*.user
+dependencies/zxing.zip

@@ -1,0 +1,5 @@
+ZXing.Net 0.16.11, Michael Jahn and ZXing contributors
+https://www.nuget.org/packages/ZXing.Net/0.16.11
+https://github.com/micjahn/ZXing.Net
+The unmodified net48 zxing.dll is embedded in Nimi for QR generation and decoding.
+Distributed under the Apache License, Version 2.0. See Apache-2.0.txt.

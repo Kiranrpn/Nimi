@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Nimi" Version="0.9.6" Language="1033" Manufacturer="Nimi" UpgradeCode="C37C236B-6B14-4814-83FA-9ED189062537">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Nimi is installed." />
+    <MediaTemplate EmbedCab="yes"/>
+    <Icon Id="Nimi.ico" SourceFile="Nimi.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="Nimi.ico"/>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder"><Directory Id="ProgramsDir" Name="Programs">
+        <Directory Id="INSTALLDIR" Name="Nimi">
+          <Component Id="NimiApp" Guid="7964BB76-B8CB-4615-981C-865A0022DA04">
+            <File Id="AppExe" Name="Nimi.exe" Source="bin\v82\Nimi.exe" />
+            <File Id="HelpFile" Source="README.md"/>
+            <File Id="VeylitLicense" Source="VEYLIT-LICENSE.txt"/>
+            <File Id="Apache" Source="dependencies\Apache-2.0.txt"/>
+            <File Id="Notice" Source="dependencies\NOTICE.txt"/>
+            <Shortcut Id="StartLink" Directory="ProgramMenuFolder" Name="Nimi" Target="[#AppExe]" WorkingDirectory="INSTALLDIR" Icon="Nimi.ico"/>
+            <RegistryValue Root="HKCU" Key="Software\Nimi\Setup" Name="Location" Type="string" Value="[INSTALLDIR]" KeyPath="yes"/>
+            <RemoveFolder Id="RemoveAppDir" On="uninstall"/>
+          </Component>
+        </Directory>
+      </Directory></Directory>
+      <Directory Id="ProgramMenuFolder"/>
+      <Directory Id="StartupFolder">
+        <Component Id="Startup" Guid="CB4DBD96-A52E-4BC8-BB77-218F06231DC7">
+          <RemoveFile Id="CleanupLogin" Name="Nimi at login.lnk" On="uninstall"/>
+          <RegistryValue Root="HKCU" Key="Software\Nimi\Setup" Name="StartupManaged" Type="integer" Value="1" KeyPath="yes"/>
+        </Component>
+      </Directory>
+    </Directory>
+    <Feature Id="Main" Title="Nimi" Level="1"><ComponentRef Id="NimiApp"/><ComponentRef Id="Startup"/></Feature>
+    <WixVariable Id="WixUILicenseRtf" Value="bin\v82\Terms.rtf"/>
+    <UIRef Id="WixUI_Minimal"/>
+    <UI><Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchNimi" Order="1">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed</Publish></UI>
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open Nimi"/>
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1"/>
+    <Property Id="WixShellExecTarget" Value="[#AppExe]"/>
+    <CustomAction Id="LaunchNimi" BinaryKey="WixCA" DllEntry="WixShellExec" Impersonate="yes"/>
+  </Product>
+</Wix>
