@@ -12,6 +12,10 @@ Built with ❤️ by Kiran
 
 ## Nimi in action
 
+<p align="center">
+  <img src="docs/screenshots/nimi-in-action.gif" width="640" alt="Hovering over Nimi expands the island to Today. The pointer switches to Focus and Shelf, then moves away and the island collapses.">
+</p>
+
 | Pause a focus session or add five minutes | Drop a file to keep it or send it |
 | :---: | :---: |
 | ![Focus timer with 16 minutes and 30 seconds left, plus pause and extend controls](docs/screenshots/focus.png) | ![File drop targets for Keep on shelf and Send to device](docs/screenshots/file-drop.png) |
