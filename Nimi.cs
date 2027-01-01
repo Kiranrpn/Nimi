@@ -457,7 +457,16 @@ partial class Island {
             report+="One-click QR panel and Stop passed\n";
             LinkTest(path+"view0.png",png);report+="QR decoded, invalid token rejected, byte comparison and closed listener passed\n";
             if(!Excluded("Bitwarden")||!Excluded("1Password")||Excluded("notepad"))throw new Exception("Exclusions");
+            const string privateFeed="https://calendar.google.com/calendar/ical/example/private-test/basic.ics";
+            if(!ContainsFeedAddress("Calendar: "+privateFeed+"\n")||SourceUrl("SourceURL:"+privateFeed)!=null)throw new Exception("Feed privacy");
             if(SourceUrl("Version:1.0\r\nSourceURL:https://example.org/page?tag=4#bookmark\r\n")!="https://example.org/page")throw new Exception("Source URL");
+            if(!LocalLink.ValidRequest("GET /abc HTTP/1.1\r\n\r\n","abc")||
+                LocalLink.ValidRequest("GET /abc HTTP/1.1extra\r\n\r\n","abc")||
+                LocalLink.ValidRequest("GET /xyz HTTP/1.1\r\n\r\n","abc"))throw new Exception("Transfer request validation");
+            bool rejected=false;
+            try{Meeting.Read("BEGIN:VEVENT\r\nDTSTART:20300101");}catch(InvalidDataException){rejected=true;}
+            if(!rejected)throw new Exception("Incomplete calendar accepted");
+            report+="Calendar bounds, feed privacy and transfer request checks passed\n";
             data.NoteCaret=4;data.NoteOffset=19;data.NoteImage=Convert.ToBase64String(png);SaveCurrentNote();
             var saved=json.Deserialize<Saved>(json.Serialize(data));
             if(saved.Carets[0]!=4||saved.Scrolls[0]!=19||saved.NoteImages.Count!=1||saved.NoteImages[0]!=data.NoteImage||saved.Notebook[0]!=data.Note)throw new Exception("Image persistence");

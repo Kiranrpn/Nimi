@@ -19,7 +19,8 @@ public partial class Meeting{
         if(ucal_getWindowsTimeZoneID(zone,zone.Length,name,name.Capacity,ref status)<=0||status>0)throw new TimeZoneNotFoundException();
         return TimeZoneInfo.FindSystemTimeZoneById(name.ToString());
     }
-    static void Repeat(List<Meeting> output,Meeting m,string rule,List<DateTime> excluded){
+    static void Repeat(List<Meeting> output,Meeting m,string rule,HashSet<DateTime> excluded,ref int budget){
+        if(rule.Length>4096)throw new InvalidDataException("Recurrence rule too long");
         var fields=new Dictionary<string,string>();
         foreach(string part in rule.Split(';')){
             string[] pair=part.Split('=');
@@ -35,10 +36,11 @@ public partial class Meeting{
         string[] day={"SU","MO","TU","WE","TH","FR","SA"};
         bool weekly=fields["FREQ"]=="WEEKLY";
         int offset=((int)m.Start.DayOfWeek+6)%7;
-        string[] allowed=fields.ContainsKey("BYDAY")?fields["BYDAY"].Split(','):weekly?new[]{day[(int)m.Start.DayOfWeek]}:day;
+        var allowed=new HashSet<string>(fields.ContainsKey("BYDAY")?fields["BYDAY"].Split(','):weekly?new[]{day[(int)m.Start.DayOfWeek]}:day);
         if(m.Start>end&& !fields.ContainsKey("UNTIL")){output.Add(m);return;}
         int n=0;
         for(int i=0;i<=Math.Min(36500,(int)(end-m.Start).TotalDays)&&n<count&&output.Count<20000;i++){
+            if(--budget<0)throw new InvalidDataException("Calendar recurrence limit exceeded");
             if((weekly?(offset+i)/7:i)%step!=0)continue;
             var date=m.Start.AddDays(i);if(!allowed.Contains(day[(int)date.DayOfWeek]))continue;
             n++;

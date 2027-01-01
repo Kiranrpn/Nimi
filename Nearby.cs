@@ -10,6 +10,9 @@ using System.Threading.Tasks;
 using Windows.Devices.Radios;
 
 partial class Island {
+    void OpenBluetoothWizard(){
+        Launch(Path.Combine(Environment.SystemDirectory,"fsquirt.exe"));
+    }
     string[] retryPaths;
     DateTime retryUntil;
     bool launching;
@@ -90,7 +93,7 @@ partial class Island {
         Destination(row,"\uE8EA","Android","Quick Share",()=>{RememberDestination(0);Android(files);},data.Destination==0||files.Length>1&&data.Destination==2);
         Destination(row,"\uE7F8","Windows PC","Nearby sharing",()=>{RememberDestination(1);ShareFiles(files);},data.Destination==1);
         if(files.Length==1)Destination(row,"\uE8C8","QR link","Web browser",()=>{RememberDestination(2);StartLink(files[0]);},data.Destination==2);
-        else Destination(row,"\uE702","Bluetooth","File wizard",()=>Launch("fsquirt.exe"),false);
+        else Destination(row,"\uE702","Bluetooth","File wizard",OpenBluetoothWizard,false);
         status.Text="Checking local wireless connections…";SlideIfEnabled();
         try{
             var info=await RadioStatus();
@@ -109,7 +112,7 @@ partial class Island {
     void DiscoveryHelp(string[] files){
         ClearDetail();var line=Row();body.Children.Add(line);
         Btn(line,"‹ Back",()=>SendMenu(files));Btn(line,"Bluetooth",()=>Launch("ms-settings:bluetooth"));
-        Btn(line,"PC sharing",()=>Launch("ms-settings:crossdevice"));Btn(line,"File wizard",()=>Launch("fsquirt.exe"));
+        Btn(line,"PC sharing",()=>Launch("ms-settings:crossdevice"));Btn(line,"File wizard",OpenBluetoothWizard);
         var detail=Label("Android   Open Quick Share → Receive on your unlocked phone.\nKeep Wi-Fi and Bluetooth on and the devices close together.\n\nPC   Turn on Nearby sharing on both PCs. Check visibility under\nSettings → System → Nearby sharing.",13,white,455);
         detail.Margin=new Thickness(0,6,0,0);body.Children.Add(detail);
         status.Text="Use the same Wi-Fi. Device discovery can take a moment.";SlideIfEnabled();

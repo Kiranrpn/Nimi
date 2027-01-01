@@ -1,0 +1,28 @@
+name: Windows checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Test stable release policy offline
+        run: .\test-updates.ps1
+      - name: Build and verify dependency and output
+        run: .\build.ps1
+      - name: Run application self-tests
+        run: |
+          $p = Start-Process -FilePath .\bin\Nimi.exe -ArgumentList '--test' -PassThru -Wait
+          if (Test-Path .\bin\test.txt) { Get-Content .\bin\test.txt }
+          if ($p.ExitCode -ne 0 -or !(Test-Path .\bin\test.txt)) { throw "Self-tests failed with exit code $($p.ExitCode)" }
+          if (!(Select-String -Path .\bin\test.txt -SimpleMatch 'Timer and privacy passed' -Quiet)) { throw 'Incomplete test report' }

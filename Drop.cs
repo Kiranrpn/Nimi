@@ -184,11 +184,15 @@ sealed class LocalLink:IDisposable{
                     var network=client.GetStream();
                     var header=new byte[8192];int size=0;string query="";
                     try{
+                        var elapsed=Stopwatch.StartNew();
                         while(size<header.Length&&!query.Contains("\r\n\r\n")){
+                            int remaining=3000-(int)elapsed.ElapsedMilliseconds;
+                            if(remaining<=0)break;
+                            client.ReceiveTimeout=remaining;
                             int n=network.Read(header,size,header.Length-size);if(n==0)break;size+=n;
                             query=Encoding.ASCII.GetString(header,0,size);
                         }
-                        if(!query.StartsWith("GET /"+token+" HTTP/1.",StringComparison.Ordinal)||!query.Contains("\r\n\r\n")){
+                        if(elapsed.ElapsedMilliseconds>=3000||!ValidRequest(query,token)){
                             Write(network,"HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");continue;
                         }
                     }catch(IOException){continue;}
@@ -200,6 +204,11 @@ sealed class LocalLink:IDisposable{
                 }
             }
         }catch(Exception){End("Transfer stopped");}
+    }
+    internal static bool ValidRequest(string query,string token){
+        string prefix="GET /"+token+" HTTP/1.";
+        return query.Contains("\r\n\r\n")&&(query.StartsWith(prefix+"0\r\n",StringComparison.Ordinal)||
+            query.StartsWith(prefix+"1\r\n",StringComparison.Ordinal));
     }
     static void Write(Stream stream,string text){var bytes=Encoding.ASCII.GetBytes(text);stream.Write(bytes,0,bytes.Length);}
     void End(string message){

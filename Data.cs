@@ -145,7 +145,7 @@ partial class Island {
             try{
                 string owner=CopyOwner();if(Excluded(owner))return;
                 var c=await ReadClip();
-                if(c!=null&&ValidFeed(c.Text))return;
+                if(c!=null&&(ContainsFeedAddress(c.Text)||ValidFeed(c.Text)))return;
                 if(c!=null&&data.Sources){
                     c.App=owner;
                     if(c.Png!=null&&foreground!=IntPtr.Zero&&foreground!=hwnd){
@@ -170,6 +170,8 @@ partial class Island {
     async void CopyClip(Clip c,bool paste,int cite=0,TextBlock feedback=null,Border copyButton=null){
         try{
             int request=++copyRequest;
+            if(privacy)return;
+            var target=previous;
             if(c.Png!=null){
                 string folder=ImageFolder;uint before=GetClipboardSequenceNumber();
                 var bitmap=await Task.Run(()=>FullImage(c,folder,0));
@@ -179,10 +181,12 @@ partial class Island {
             else if(c.Paths!=null){var files=new System.Collections.Specialized.StringCollection();files.AddRange(c.Paths);Clipboard.SetFileDropList(files);}
             else Clipboard.SetText(cite>0?Attributed(c,cite==2):c.Text);
             own=GetClipboardSequenceNumber();if(copyButton!=null)FlashCopy(copyButton);(feedback??status).Text="✓ Copied";
-            if(paste&&previous!=IntPtr.Zero&&previous!=hwnd){
-                var target=previous;Collapse();SetForegroundWindow(target);
+            uint copiedSequence=own;
+            if(paste&&copiedSequence!=0&&target!=IntPtr.Zero&&target!=hwnd&&target==previous){
+                Collapse();SetForegroundWindow(target);
                 await Task.Delay(160);
-                if(GetForegroundWindow()==target&&!privacy)System.Windows.Forms.SendKeys.SendWait("^v");
+                if(request==copyRequest&&!privacy&&GetForegroundWindow()==target&&GetClipboardSequenceNumber()==copiedSequence)
+                    System.Windows.Forms.SendKeys.SendWait("^v");
             }
         }catch{(feedback??status).Text="Couldn't copy. Try again.";}
     }

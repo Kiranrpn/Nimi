@@ -13,12 +13,16 @@ using System.Runtime.InteropServices;
 
 partial class Island {
     [DllImport("user32.dll")]static extern IntPtr GetClipboardOwner();
+    static bool ContainsFeedAddress(string text){
+        return text!=null&&text.IndexOf("calendar.google.com/calendar/ical/",StringComparison.OrdinalIgnoreCase)>=0;
+    }
     static string SourceUrl(string html){
         if(string.IsNullOrEmpty(html))return null;
         var match=Regex.Match(html.Substring(0,Math.Min(html.Length,4096)),@"(?im)^SourceURL:\s*(https?://[^\s<>]+)");
         Uri uri;
         if(!match.Success||!Uri.TryCreate(match.Groups[1].Value,UriKind.Absolute,out uri)||uri.UserInfo.Length!=0)return null;
-        return uri.GetLeftPart(UriPartial.Path);
+        string path=uri.GetLeftPart(UriPartial.Path);
+        return ContainsFeedAddress(path)?null:path;
     }
     static bool IsSnipper(string app){return !string.IsNullOrEmpty(app)&&Regex.IsMatch(app,"^(SnippingTool|ScreenClippingHost|ScreenSketch|SnipAndSketch)$",RegexOptions.IgnoreCase);}
     static string ClipOrigin(Clip c){

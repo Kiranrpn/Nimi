@@ -25,9 +25,19 @@ public partial class Meeting {
     }
     public static List<Meeting> Read(string text){
         var output=new List<Meeting>();
-        foreach(Match match in Regex.Matches(Regex.Replace(text,@"\r?\n[ \t]",""),@"(?s)BEGIN:VEVENT(.*?)END:VEVENT")){
-            var m=new Meeting{Name="Event"};string rule=null;bool canceled=false;var excluded=new List<DateTime>();
-            foreach(string line in match.Groups[1].Value.Split('\n')){
+        if(text.Length>8000000)throw new InvalidDataException();
+        string unfolded=Regex.Replace(text,@"\r?\n[ \t]","");
+        const string begin="BEGIN:VEVENT",end="END:VEVENT";
+        int cursor=0,budget=2000000,events=0;
+        while((cursor=unfolded.IndexOf(begin,cursor,StringComparison.Ordinal))>=0){
+            cursor+=begin.Length;
+            int stop=unfolded.IndexOf(end,cursor,StringComparison.Ordinal);
+            if(stop<0)throw new InvalidDataException("Incomplete calendar event");
+            if(++events>20000||output.Count>=20000||stop-cursor>524288)throw new InvalidDataException("Calendar limit exceeded");
+            string block=unfolded.Substring(cursor,stop-cursor);
+            cursor=stop+end.Length;
+            var m=new Meeting{Name="Event"};string rule=null;bool canceled=false;var excluded=new HashSet<DateTime>();
+            foreach(string line in block.Split('\n')){
                 int colon=line.IndexOf(':');if(colon<0)continue;
                 string key=line.Substring(0,colon),val=line.Substring(colon+1).Trim();
                 switch(key.Split(';')[0]){
@@ -39,14 +49,14 @@ public partial class Meeting {
                     case "SUMMARY":m.Name=val.Replace("\\,",",");break;
                     case "LOCATION":case "DESCRIPTION":case "URL":
                         foreach(Match url in Regex.Matches(val,@"https://[^\s<>""\\]+")){
-                            Uri link;if(!Uri.TryCreate(url.Value,UriKind.Absolute,out link))continue;
+                            Uri link;if(!Uri.TryCreate(url.Value,UriKind.Absolute,out link)||link.UserInfo.Length!=0||!link.IsDefaultPort)continue;
                             if(new[]{"zoom.us","meet.google.com","teams.microsoft.com","teams.live.com","webex.com"}.Any(h=>link.Host==h||link.Host.EndsWith("."+h,StringComparison.OrdinalIgnoreCase)))m.Url=link.AbsoluteUri;
                         }break;
                 }
             }
             if(canceled||m.Start==DateTime.MinValue)continue;
             if(m.End<=m.Start)m.End=m.Start.AddHours(1);
-            if(rule!=null)Repeat(output,m,rule,excluded);else output.Add(m);
+            if(rule!=null)Repeat(output,m,rule,excluded,ref budget);else output.Add(m);
         }
         return output.OrderBy(m=>m.Start).ToList();
     }

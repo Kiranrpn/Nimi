@@ -82,7 +82,6 @@ partial class Island : Window {
     [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
-    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h,uint a);
     [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
     static bool testMode;
@@ -186,7 +185,7 @@ partial class Island : Window {
         }return IntPtr.Zero;
     }
     void TogglePrivacy(){
-        autoPrivate=false;HidePreview();
+        autoPrivate=false;copyRequest++;HidePreview();
         departingPanel.Children.Clear();if(board!=null)board.Close();clipQuery="";offsets[4]=0;privacy=!privacy;verified=false;retryPaths=null;BeginWatching();if(privacy&&noteWindow!=null)noteWindow.Close();
         SetWindowDisplayAffinity(hwnd,privacy?0x11u:0u);
         if(privacy&&tab!=2)tab=6;Render(); UpdateSummary();
