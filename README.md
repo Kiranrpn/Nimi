@@ -6,9 +6,26 @@ MacBook users have found a clever use for the notch. With the right app, that li
 
 Nimi brings that island to the top of your Windows desktop. Hover to skip a song, start a focus timer, or drop a file on the shelf for later. Move your pointer away and the island tucks itself back into the edge of the screen. No notch required.
 
-**[Download Nimi for Windows](https://github.com/Kiranrpn/Nimi/releases/latest)** · [Installation](#installation) · [User guide](#using-nimi)
+**[Download Nimi for Windows](https://github.com/Kiranrpn/Nimi/releases/latest)** · [Screenshots](#nimi-in-action) · [Installation](#installation) · [User guide](#using-nimi)
 
 Built with ❤️ by Kiran
+
+## Nimi in action
+
+| Pause a focus session or add five minutes | Drop a file to keep it or send it |
+| :---: | :---: |
+| ![Focus timer with 16 minutes and 30 seconds left, plus pause and extend controls](docs/screenshots/focus.png) | ![File drop targets for Keep on shelf and Send to device](docs/screenshots/file-drop.png) |
+| **Keep files handy on the shelf** | **Jot down a note and pin it** |
+| ![Shelf holding a PDF, photo, text file and song](docs/screenshots/shelf.png) | ![Notes editor with options to float the note or pin its first line](docs/screenshots/notes.png) |
+
+<details>
+<summary>See how to customize the island</summary>
+
+Choose Full, Half, or Mini, then decide what stays visible when the island closes.
+
+![Appearance settings with the compact island preview, size options, audio visualizer and clock controls](docs/screenshots/appearance.png)
+
+</details>
 
 ## Installation
 
