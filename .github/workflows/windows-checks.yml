@@ -1,8 +1,8 @@
-name: Windows checks
+name: Nimi 0.9.6 portable verification
 on:
   push:
-    branches: [main, 'release/0.9.6']
-  workflow_dispatch:
+    branches: ['ci/portable-0.9.6']
+
 permissions:
   contents: read
 jobs:
@@ -48,35 +48,20 @@ jobs:
             Write-Host "::error::$($_.Exception.Message)"
             throw
           }
-      - name: Stage verified installer
-        if: github.ref == 'refs/heads/release/0.9.6' && github.event_name == 'push'
+      - name: Stage tested portable files
+        run: |
+          $exe = Get-Item bin/v82/Nimi.exe
+          if ($exe.VersionInfo.FileVersion -ne '0.9.6.0') { throw 'Unexpected version' }
+          New-Item -ItemType Directory portable | Out-Null
+          Copy-Item $exe.FullName portable
+          Copy-Item README.md,VEYLIT-LICENSE.txt,dependencies/Apache-2.0.txt,dependencies/NOTICE.txt portable
+          $digest = (Get-FileHash portable/Nimi.exe -Algorithm SHA256).Hash
+          "$digest  Nimi.exe" | Set-Content portable/SHA256SUMS.txt -Encoding ASCII
+          Write-Host "Nimi.exe SHA256 $digest"
+      - name: Save portable build for review only
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: tested-msi
-          path: bin/Nimi-0.9.6.msi
+          name: Nimi-0.9.6-Portable
+          path: portable/
           if-no-files-found: error
-          retention-days: 1
-  publish:
-    if: github.ref == 'refs/heads/release/0.9.6' && github.event_name == 'push' && github.repository == 'Kiranrpn/Nimi'
-    needs: test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: tested-msi
-          path: dist
-      - name: Publish only the tested MSI
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          file=dist/Nimi-0.9.6.msi
-          digest=$(sha256sum "$file" | cut -d ' ' -f1)
-          cp ci/release-0.9.6.md "$RUNNER_TEMP/notes.md"
-          printf '\n\n**MSI SHA-256** `%s`\n' "$digest" >> "$RUNNER_TEMP/notes.md"
-          gh release create v0.9.6 "$file" --target "$GITHUB_SHA" --title 'Nimi 0.9.6 for Windows' --notes-file "$RUNNER_TEMP/notes.md" --latest
+          retention-days: 7
