@@ -1,9 +1,6 @@
-name: Publish portable ZIP
-# Repackages the exe from an already published MSI, so both downloads hold the same binary.
+name: Publish portable exe
+# Publishes the exe from an already published MSI, so both downloads hold the same binary.
 on:
-  push:
-    branches: ['claude/vibrant-goodall-2t6v1a']
-    paths: ['.github/workflows/portable.yml']
   workflow_dispatch:
     inputs:
       version:
@@ -12,9 +9,9 @@ on:
         default: 0.9.6
 permissions:
   contents: read
-concurrency: portable-zip
+concurrency: portable-exe
 env:
-  VERSION: ${{ inputs.version || '0.9.6' }}
+  VERSION: ${{ inputs.version }}
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
 jobs:
@@ -34,7 +31,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Could not read release notes' }
           $hash = (Get-FileHash "msi\Nimi-$env:VERSION.msi").Hash.ToLower()
           if (!$notes.Contains($hash)) { throw "MSI hash $hash is not the one in the release notes" }
-      - name: Extract the app and build the ZIP
+      - name: Extract the app
         run: |
           $msi = (Resolve-Path "msi\Nimi-$env:VERSION.msi").Path
           $out = Join-Path $env:RUNNER_TEMP 'extracted'
@@ -43,18 +40,15 @@ jobs:
           $exe = @(Get-ChildItem $out -Recurse -Filter Nimi.exe)
           if ($exe.Count -ne 1) { throw "Expected one Nimi.exe, found $($exe.Count)" }
           if ($exe[0].VersionInfo.FileVersion -ne "$env:VERSION.0") { throw 'Wrong exe version' }
-          New-Item -ItemType Directory Nimi,dist | Out-Null
-          foreach ($name in 'Nimi.exe','README.md','VEYLIT-LICENSE.txt','Apache-2.0.txt','NOTICE.txt') {
-            Copy-Item (Join-Path $exe[0].DirectoryName $name) Nimi -ErrorAction Stop
-          }
-          Compress-Archive Nimi "dist\Nimi-$env:VERSION-portable.zip"
-      - name: Test the app from the unpacked ZIP
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item $exe[0].FullName "dist\Nimi-$env:VERSION-portable.exe"
+      - name: Test the exe alone in an empty folder
         run: |
-          $dir = Join-Path $env:RUNNER_TEMP 'portable test'
-          Expand-Archive "dist\Nimi-$env:VERSION-portable.zip" $dir
-          $app = Join-Path $dir 'Nimi'
+          $app = Join-Path $env:RUNNER_TEMP 'portable test'
+          New-Item -ItemType Directory $app | Out-Null
+          Copy-Item "dist\Nimi-$env:VERSION-portable.exe" $app
           foreach ($t in @(@('--test','test.txt','Timer and privacy passed'), @('--window-test','window-test.txt','About controls and release banner passed.'))) {
-            $p = Start-Process (Join-Path $app 'Nimi.exe') -ArgumentList $t[0] -Wait -PassThru
+            $p = Start-Process (Join-Path $app "Nimi-$env:VERSION-portable.exe") -ArgumentList $t[0] -Wait -PassThru
             $report = Join-Path $app $t[1]
             if (Test-Path $report) { Get-Content $report }
             if ($p.ExitCode -or !(Test-Path $report) -or !(Select-String -Path $report -SimpleMatch $t[2] -Quiet)) {
@@ -63,7 +57,7 @@ jobs:
           }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: portable-zip
+          name: portable-exe
           path: dist/
           if-no-files-found: error
           retention-days: 1
@@ -75,22 +69,26 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: portable-zip
+          name: portable-exe
           path: dist
-      - name: Add the tested ZIP to the release
+      - name: Add the tested exe to the release
         run: |
           set -euo pipefail
-          file="dist/Nimi-$VERSION-portable.zip"
+          file="dist/Nimi-$VERSION-portable.exe"
           digest=$(sha256sum "$file" | cut -d ' ' -f1)
-          gh release view "v$VERSION" --json body --jq .body > notes.md
-          # Fails if the ZIP is already attached. Published files are never replaced.
+          gh release view "v$VERSION" --json body --jq .body > body.md
+          # Replace an earlier portable section, which is always last.
+          sed '/^### Portable version/,$d' body.md > notes.md
+          # Fails if the exe is already attached. Published files are never replaced.
           gh release upload "v$VERSION" "$file"
           {
             printf '\n### Portable version\n\n'
-            printf 'Prefer not to install? Download **Nimi-%s-portable.zip**, extract it and run **Nimi.exe**. ' "$VERSION"
+            printf 'Prefer not to install? Download **Nimi-%s-portable.exe** and run it. ' "$VERSION"
             printf 'It is the same unsigned executable as in the MSI, so the security notice above applies. '
-            printf 'Settings and history stay in `%%LOCALAPPDATA%%\\Nimi` on each PC and do not travel with the folder. '
-            printf 'Turn off Start at login before moving or deleting it.\n\n'
-            printf '**Portable ZIP SHA-256** `%s`\n' "$digest"
+            printf 'Settings and history stay in `%%LOCALAPPDATA%%\\Nimi` on each PC and do not travel with the file. '
+            printf 'Turn off Start at login before moving or deleting the file.\n\n'
+            base="https://github.com/$GH_REPO/blob/v$VERSION"
+            printf 'Licenses: [Veylit MIT](%s/VEYLIT-LICENSE.txt), [Apache 2.0](%s/dependencies/Apache-2.0.txt), [ZXing.Net notice](%s/dependencies/NOTICE.txt)\n\n' "$base" "$base" "$base"
+            printf '**Portable exe SHA-256** `%s`\n' "$digest"
           } >> notes.md
           gh release edit "v$VERSION" --notes-file notes.md
