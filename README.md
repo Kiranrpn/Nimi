@@ -33,9 +33,20 @@ Choose Full, Half, or Mini, then decide what stays visible when the island close
 
 ## Installation
 
-Download the MSI from the latest release and quit Nimi from the system tray before running setup. If you're switching from a portable copy, turn off its startup option first. Setup installs Nimi for your Windows account and adds a Start menu shortcut.
+**For a complete installation, download the MSI.** It installs Nimi for your Windows account, adds a Start menu shortcut and lists Nimi in Installed apps so you can uninstall it cleanly.
 
-To remove Nimi, open **Windows Settings → Apps → Installed apps**. Your preferences and local history are kept.
+Both files are on the [latest release](https://github.com/Kiranrpn/Nimi/releases/latest) page and contain the same app.
+
+| Download | Best for | Setup |
+| --- | --- | --- |
+| **Nimi-x.y.z.msi** (recommended) | Everyday use | Quit Nimi from the system tray, then run the installer |
+| **Nimi-x.y.z-portable.exe** | Trying Nimi or running it without installing | Save it anywhere and run it |
+
+The portable exe keeps its settings and history in `%LOCALAPPDATA%\Nimi` on each PC, so they do not travel with the file. To update it, quit Nimi and replace the file with the new version. Turn off Start at login before moving or deleting it, or before switching to the MSI.
+
+Both downloads are unsigned, so Windows or your antivirus may show a warning. Each release lists SHA-256 hashes you can check.
+
+To remove the installed version, open **Windows Settings → Apps → Installed apps**. To remove the portable version, quit Nimi and delete the exe. Your preferences and local history are kept either way.
 
 ## Updates
 
