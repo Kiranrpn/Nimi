@@ -1,0 +1,96 @@
+name: Publish portable ZIP
+# Repackages the exe from an already published MSI, so both downloads hold the same binary.
+on:
+  push:
+    branches: ['claude/vibrant-goodall-2t6v1a']
+    paths: ['.github/workflows/portable.yml']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version, for example 0.9.6
+        required: true
+        default: 0.9.6
+permissions:
+  contents: read
+concurrency: portable-zip
+env:
+  VERSION: ${{ inputs.version || '0.9.6' }}
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Download the released MSI and check its published hash
+        run: |
+          if ($env:VERSION -notmatch '\A\d+\.\d+\.\d+\z') { throw 'Invalid version' }
+          gh release download "v$env:VERSION" --pattern "Nimi-$env:VERSION.msi" --dir msi
+          if ($LASTEXITCODE) { throw 'MSI download failed' }
+          $notes = (gh release view "v$env:VERSION" --json body --jq .body) -join "`n"
+          if ($LASTEXITCODE) { throw 'Could not read release notes' }
+          $hash = (Get-FileHash "msi\Nimi-$env:VERSION.msi").Hash.ToLower()
+          if (!$notes.Contains($hash)) { throw "MSI hash $hash is not the one in the release notes" }
+      - name: Extract the app and build the ZIP
+        run: |
+          $msi = (Resolve-Path "msi\Nimi-$env:VERSION.msi").Path
+          $out = Join-Path $env:RUNNER_TEMP 'extracted'
+          $p = Start-Process "$env:SystemRoot\System32\msiexec.exe" -ArgumentList "/a ""$msi"" /qn TARGETDIR=""$out""" -Wait -PassThru
+          if ($p.ExitCode) { throw "MSI extraction failed with code $($p.ExitCode)" }
+          $exe = @(Get-ChildItem $out -Recurse -Filter Nimi.exe)
+          if ($exe.Count -ne 1) { throw "Expected one Nimi.exe, found $($exe.Count)" }
+          if ($exe[0].VersionInfo.FileVersion -ne "$env:VERSION.0") { throw 'Wrong exe version' }
+          New-Item -ItemType Directory Nimi,dist | Out-Null
+          foreach ($name in 'Nimi.exe','README.md','VEYLIT-LICENSE.txt','Apache-2.0.txt','NOTICE.txt') {
+            Copy-Item (Join-Path $exe[0].DirectoryName $name) Nimi -ErrorAction Stop
+          }
+          Compress-Archive Nimi "dist\Nimi-$env:VERSION-portable.zip"
+      - name: Test the app from the unpacked ZIP
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'portable test'
+          Expand-Archive "dist\Nimi-$env:VERSION-portable.zip" $dir
+          $app = Join-Path $dir 'Nimi'
+          foreach ($t in @(@('--test','test.txt','Timer and privacy passed'), @('--window-test','window-test.txt','About controls and release banner passed.'))) {
+            $p = Start-Process (Join-Path $app 'Nimi.exe') -ArgumentList $t[0] -Wait -PassThru
+            $report = Join-Path $app $t[1]
+            if (Test-Path $report) { Get-Content $report }
+            if ($p.ExitCode -or !(Test-Path $report) -or !(Select-String -Path $report -SimpleMatch $t[2] -Quiet)) {
+              throw "Portable $($t[0]) failed with code $($p.ExitCode)"
+            }
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: portable-zip
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: portable-zip
+          path: dist
+      - name: Add the tested ZIP to the release
+        run: |
+          set -euo pipefail
+          file="dist/Nimi-$VERSION-portable.zip"
+          digest=$(sha256sum "$file" | cut -d ' ' -f1)
+          gh release view "v$VERSION" --json body --jq .body > notes.md
+          # Fails if the ZIP is already attached. Published files are never replaced.
+          gh release upload "v$VERSION" "$file"
+          {
+            printf '\n### Portable version\n\n'
+            printf 'Prefer not to install? Download **Nimi-%s-portable.zip**, extract it and run **Nimi.exe**. ' "$VERSION"
+            printf 'It is the same unsigned executable as in the MSI, so the security notice above applies. '
+            printf 'Settings and history stay in `%%LOCALAPPDATA%%\\Nimi` on each PC and do not travel with the folder. '
+            printf 'Turn off Start at login before moving or deleting it.\n\n'
+            printf '**Portable ZIP SHA-256** `%s`\n' "$digest"
+          } >> notes.md
+          gh release edit "v$VERSION" --notes-file notes.md
